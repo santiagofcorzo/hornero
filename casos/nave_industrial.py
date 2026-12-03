@@ -113,7 +113,7 @@ def config(variante="chapa_sola"):
         clima=dict(Tmax=33.0, Tmin=21.0, dias=dias),
         sol=dict(dia=21),
         T_suelo=292.0,
-        deltaT=300, writeInterval=3600, agglom=400,
+        deltaT=600, writeInterval=3600, agglom=400,
         sondas={
             "aire": [(20.0, 6.0, 1.5, "nave h=1.5 m"), (20.0, 6.0, 6.0, "nave h=6 m"),
                      (4.0, 3.0, 1.5, "oficina"), (23.0, 15.5, 1.5, "junto a maquina"),
