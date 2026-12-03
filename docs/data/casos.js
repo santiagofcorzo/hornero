@@ -8,6 +8,10 @@ window.SIMCASOS = [
   "titulo": "Vivienda litoral \u2013 variante base"
  },
  {
+  "id": "VivendaLitoral_Inercia_liviano",
+  "titulo": "Vivienda litoral \u2013 variante liviano"
+ },
+ {
   "id": "VivendaLitoral_Inercia_oscuro",
   "titulo": "Vivienda litoral \u2013 variante oscuro"
  },
