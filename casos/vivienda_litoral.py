@@ -126,7 +126,8 @@ def config(variante="base"):
         clima=dict(Tmax=33.0, Tmin=21.0, dias=3),      # verano (enero)
         sol=dict(dia=21),                              # 21 de enero
         T_suelo=292.0,
-        deltaT=600, writeInterval=3600, agglom=400,
+        deltaT=(200 if variante == "liviano" else 600),   # capas livianas: paso menor (acople explicito)
+        writeInterval=3600, agglom=400,
         sondas={
             "aire": [(2.15, 2.25, zs, "dormitorio 1"), (5.07, 2.25, zs, "banio"),
                      (9.0, 2.25, zs, "dormitorio 2"), (3.9, 6.5, zs, "estar-comedor"),
