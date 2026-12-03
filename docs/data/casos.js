@@ -22,5 +22,9 @@ window.SIMCASOS = [
  {
   "id": "NaveIndustrial_chapa_sola",
   "titulo": "Nave industrial \u2013 variante chapa_sola"
+ },
+ {
+  "id": "NaveIndustrial_panel_PUR_blanco",
+  "titulo": "Nave industrial \u2013 variante panel_PUR_blanco"
  }
 ];
