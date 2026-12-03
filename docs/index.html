@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hornero – simulación de edificios, del plano al modelo</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+</head>
+<body>
+<aside id="panel">
+  <header class="marca">
+    <img src="logo.svg" alt="" width="64" height="59">
+    <div>
+      <h1>Hornero</h1>
+      <p class="sub">simulación de edificios,<br>del plano al modelo</p>
+    </div>
+  </header>
+
+  <section>
+    <label class="lbl" for="caso">Caso</label>
+    <select id="caso"></select>
+    <p id="casoDesc" class="desc"></p>
+    <p id="casoInfo" class="muted"></p>
+  </section>
+
+  <section>
+    <div class="row">
+      <label class="lbl" for="hora">Hora</label>
+      <span id="horaTxt" class="val"></span>
+    </div>
+    <div class="row">
+      <button id="play" title="Reproducir el día">▶</button>
+      <input id="hora" type="range" min="0" max="24" step="1" value="15">
+    </div>
+    <p id="solTxt" class="muted"></p>
+  </section>
+
+  <section>
+    <div class="row"><span class="lbl">Capas / regiones</span>
+      <span><button id="todas" class="mini">todas</button><button id="ninguna" class="mini">ninguna</button></span>
+    </div>
+    <div id="capas"></div>
+  </section>
+
+  <section>
+    <span class="lbl">Planos de corte (campo completo: aire + sólidos)</span>
+    <div id="cortes"></div>
+    <label class="chk"><input type="checkbox" id="aireCortes"> mostrar también el aire en los cortes</label>
+    <label class="chk"><input type="checkbox" id="recortar" checked> recortar sólidos con los planos activos</label>
+  </section>
+
+  <section>
+    <span class="lbl">Escala de color</span>
+    <div class="row">
+      <select id="modo">
+        <option value="rnb" selected>arcoíris (tipo ParaView)</option>
+        <option value="seq">secuencial</option>
+        <option value="div">divergente respecto de T ref.</option>
+      </select>
+    </div>
+    <div class="row small">
+      <label>mín <input id="tmin" type="number" step="1"></label>
+      <label>máx <input id="tmax" type="number" step="1"></label>
+      <label>ref <input id="tref" type="number" step="0.5" value="26"></label>
+    </div>
+    <div class="row"><label for="suave" class="small">campo</label>
+      <select id="suave">
+        <option value="0">por celda (dato crudo)</option>
+        <option value="1">interpolado en vértices</option>
+        <option value="2" selected>suave</option>
+        <option value="3">muy suave</option>
+      </select></div>
+    <button id="autoRango" title="Ajusta mín/máx a las regiones visibles en la hora actual">ajustar rango a lo visible</button>
+    <div id="leyenda"></div>
+  </section>
+
+  <footer class="muted">Arrastrar: rotar · rueda: zoom · clic derecho: desplazar ·
+    pasar el mouse sobre la geometría para leer T y el material.</footer>
+</aside>
+
+<main>
+  <div id="vista"></div>
+  <div id="tooltip" hidden></div>
+  <div id="graf">
+    <div class="row"><span class="lbl">Sondas – evolución diaria [°C]</span><span id="grafSel" class="muted"></span><button id="grafMin" class="mini" title="minimizar / mostrar">–</button></div>
+    <div id="grafCuerpo">
+    <svg id="svg" viewBox="0 0 420 190" preserveAspectRatio="none"></svg>
+    <div id="sondas"></div>
+    </div>
+  </div>
+  <div id="cargando">cargando…</div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

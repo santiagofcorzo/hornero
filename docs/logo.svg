@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 120 122" role="img" aria-label="Hornero: nido de barro con contornos de temperatura">
+  <defs>
+    <!-- nido de hornero: bola de barro redondeada -->
+    <clipPath id="nido">
+      <path d="M26 88 C12 76 10 46 32 30 C52 15 86 18 100 40 C110 56 106 78 94 88 Z"/>
+    </clipPath>
+    <radialGradient id="volumen" cx="0.33" cy="0.25" r="0.85">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.35"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.42"/>
+    </radialGradient>
+    <radialGradient id="boca" cx="0.4" cy="0.35" r="0.8">
+      <stop offset="0" stop-color="#140904"/>
+      <stop offset="1" stop-color="#3d2112"/>
+    </radialGradient>
+  </defs>
+
+  <!-- llama de fondo, gris tenue -->
+  <path d="M60 -11 C64 4 80 8 90 22 C96 12 94 4 92 -2 C106 10 116 32 112 54
+           C110 70 104 80 96 88 L24 88 C14 78 8 64 9 50 C10 34 18 22 28 14
+           C27 22 29 28 34 32 C38 16 52 8 60 -11 Z"
+        fill="#8c8c8c" opacity="0.2"/>
+
+  <!-- rama -->
+  <path d="M2 90 Q60 82 118 91 L118 97 Q60 88 2 96 Z" fill="#5b3a22"/>
+
+  <!-- contornos de temperatura: caliente donde pega el sol -->
+  <g clip-path="url(#nido)">
+    <rect x="0" y="0" width="120" height="110" fill="#4662d7"/>
+    <g transform="translate(42 30)">
+      <circle r="96" fill="#36aaf9"/><circle r="84" fill="#1ae4b6"/>
+      <circle r="72" fill="#72fe5e"/><circle r="60" fill="#c8ef34"/>
+      <circle r="48" fill="#faba39"/><circle r="36" fill="#f66b19"/>
+      <circle r="24" fill="#ca2a04"/><circle r="12" fill="#7a0403"/>
+      <g fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="0.8">
+        <circle r="96"/><circle r="84"/><circle r="72"/><circle r="60"/>
+        <circle r="48"/><circle r="36"/><circle r="24"/><circle r="12"/>
+      </g>
+    </g>
+    <rect x="0" y="0" width="120" height="110" fill="url(#volumen)"/>
+  </g>
+  <path d="M26 88 C12 76 10 46 32 30 C52 15 86 18 100 40 C110 56 106 78 94 88 Z"
+        fill="none" stroke="#3d2112" stroke-width="1.6"/>
+
+  <!-- boca redonda del nido -->
+  <ellipse cx="74" cy="62" rx="12.5" ry="14" fill="#3d2112" opacity="0.35"/>
+  <ellipse cx="74" cy="62.5" rx="9.5" ry="11" fill="url(#boca)"/>
+</svg>

@@ -1,0 +1,6 @@
+# casos OpenFOAM generados (pesados; se regeneran con casos/*.py)
+Casos/
+Corridas */
+Corridas/
+__pycache__/
+*.pyc
