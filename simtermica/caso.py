@@ -219,6 +219,10 @@ snGradSchemes { default corrected; }
         r = self.cfg["regiones"][z]
         rv = REVESTIMIENTOS[r["revest"]]
         transp = r.get("transparente", False)
+        # viewFactor multiplica el flujo externo (sol absorbido por solarLoad)
+        # por la emisividad IR: se escribe alfa/eps para que el sol absorbido
+        # efectivo sea alfa*G (verificado en la cubierta de la nave).
+        a_ef = round(rv['alfa'] / rv['eps'], 4)
         if transp:
             return f"""aire_to_{z}     // {r['revest']} (transparente a la radiacion solar)
 {{
@@ -226,7 +230,7 @@ snGradSchemes { default corrected; }
     wallAbsorptionEmissionModel
     {{
         type            multiBandAbsorption;
-        absorptivity    ({rv['alfa']});
+        absorptivity    ({a_ef});
         emissivity      ({rv['eps']});
     }}
 }}
@@ -237,7 +241,7 @@ snGradSchemes { default corrected; }
     wallAbsorptionEmissionModel
     {{
         type            multiBandAbsorption;
-        absorptivity    ({rv['alfa']});     // absortancia solar
+        absorptivity    ({a_ef});     // alfa/eps (alfa solar = {rv['alfa']})
         emissivity      ({rv['eps']});     // emisividad infrarroja
     }}
 }}
