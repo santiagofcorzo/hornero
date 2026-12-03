@@ -45,6 +45,13 @@
     <div id="capas"></div>
   </section>
 
+  <section id="secTrm">
+    <span class="lbl">Confort</span>
+    <label class="chk"><input type="checkbox" id="trmOn"> temperatura radiante media a 1,1 m sobre el piso (mapa en planta)</label>
+    <label class="chk"><input type="checkbox" id="trmSolo"> ocultar techo y cubierta para ver el mapa</label>
+    <p class="muted">Promedio de lo que "ve" una persona en todas las direcciones: superficies ponderadas por su emisividad, cielo y entorno. Sin sol directo sobre la persona.</p>
+  </section>
+
   <section>
     <span class="lbl">Planos de corte (campo completo: aire + sólidos)</span>
     <div id="cortes"></div>
@@ -85,7 +92,7 @@
   <div id="vista"></div>
   <div id="tooltip" hidden></div>
   <div id="graf">
-    <div class="row"><span class="lbl">Sondas – evolución diaria [°C]</span><span id="grafSel" class="muted"></span><button id="grafMin" class="mini" title="minimizar / mostrar">–</button></div>
+    <div class="row"><span class="tabs"><button id="tabSondas" class="tab activo">Sondas [°C]</button><button id="tabFlujos" class="tab">Calor al interior [kW]</button></span><span id="grafSel" class="muted"></span><button id="grafMin" class="mini" title="minimizar / mostrar">–</button></div>
     <div id="grafCuerpo">
     <svg id="svg" viewBox="0 0 420 190" preserveAspectRatio="none"></svg>
     <div id="sondas"></div>

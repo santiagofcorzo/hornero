@@ -467,7 +467,10 @@ PIMPLE
     pRefValue           1e5;
 }
 
-relaxationFactors { equations { ".*" 1; } }
+// qr se calcula con la T de superficie de la iteracion anterior: en caras
+// de alta emisividad sobre capas poco conductoras (paneles, steel frame)
+// esa iteracion explicita oscila; se relaja el flujo radiativo.
+relaxationFactors { equations { ".*" 1; } fields { qr 0.5; } }
 """)
 
         # --- campos iniciales

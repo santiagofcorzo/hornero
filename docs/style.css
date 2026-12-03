@@ -55,3 +55,10 @@ main { flex: 1; position: relative; min-width: 0; }
 .marca img { flex: none; }
 .marca h1 { margin: 0; font-size: 24px; letter-spacing: .01em; color: #3d2112; }
 .marca .sub { margin: 1px 0 0; font-size: 12.5px; line-height: 1.3; color: var(--text-2); }
+
+.tabs { display: flex; gap: 2px; }
+.tab { font-size: 11.5px; padding: 2px 8px; border-radius: 4px 4px 0 0; border-bottom: none; color: var(--text-2); background: var(--surface-2); }
+.tab.activo { color: var(--text); background: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+#graf .leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; }
+#graf .nota { font-size: 11px; color: var(--text-2); margin-top: 3px; }
+[hidden] { display: none !important; }

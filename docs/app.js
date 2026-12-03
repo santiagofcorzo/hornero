@@ -58,7 +58,7 @@ const P = (x, y, z) => [x, z, -y];
 // ---------------------------------------------------------------- estado
 const S = {
   meta: null, zon: null, T: null, nx: 0, ny: 0, nz: 0, N: 0, frame: 15,
-  mallas: {}, cortes: {}, clip: [], lut: null, sondasSel: new Set(),
+  mallas: {}, cortes: {}, clip: [], lut: null, sondasSel: new Set(), graf: 'sondas', trmMesh: null,
 };
 
 const idx = (i, j, k) => i + S.nx * (j + S.ny * k);
@@ -242,6 +242,52 @@ function colorear() {
     m.geometry.attributes.uv.needsUpdate = true;
   }
   for (const eje of 'xyz') if (S.cortes[eje]?.activo) construirCorte(eje);
+  construirTrm();
+}
+
+// ---------------------------------------------------------------- T radiante media (mapa)
+const TrmVal = (j, i, f = S.frame) => { const b = S.Trm[(f * S.ny + j) * S.nx + i]; return b ? S.meta.T0 + S.meta.dT * b : NaN; };
+function construirTrm() {
+  if (S.trmMesh) { scene.remove(S.trmMesh); S.trmMesh.geometry.dispose(); S.trmMesh = null; }
+  if (!S.Trm || !$('trmOn').checked) return;
+  const { x, y } = S.meta, { nx, ny } = S, z = S.meta.trm.z;
+  const lo = +$('tmin').value, hi = +$('tmax').value;
+  // valor en vertices: promedio de las celdas validas que lo comparten
+  const vv = new Float32Array((nx + 1) * (ny + 1));
+  for (let J = 0; J <= ny; J++) for (let I = 0; I <= nx; I++) {
+    let s = 0, n = 0;
+    for (const [j, i] of [[J - 1, I - 1], [J - 1, I], [J, I - 1], [J, I]]) {
+      if (j < 0 || i < 0 || j >= ny || i >= nx) continue;
+      const v = TrmVal(j, i); if (!isNaN(v)) { s += v; n++; }
+    }
+    vv[J * (nx + 1) + I] = n ? s / n : NaN;
+  }
+  const pos = [], uv = [], ind = [], cel = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (isNaN(TrmVal(j, i))) continue;
+    const b = pos.length / 3;
+    for (const [dj, di] of [[0, 0], [0, 1], [1, 1], [1, 0]]) {
+      pos.push(...P(x[i + di], y[j + dj], z));
+      uv.push((vv[(j + dj) * (nx + 1) + i + di] - lo) / (hi - lo), 0.5);
+    }
+    ind.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    cel.push(j * nx + i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(ind);
+  S.trmMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: S.tex, side: THREE.DoubleSide }));
+  S.trmMesh.userData = { trm: true, cel };
+  scene.add(S.trmMesh);
+}
+function ocultarTechos() {
+  const solo = $('trmSolo').checked;
+  for (const zi of S.meta.zonas) {
+    if (!zi.solido || !/^(cubierta|losa|lucernarios|alero)/.test(zi.nombre)) continue;
+    const chk = [...$('capas').querySelectorAll('label')].find((l) => l.dataset.zona === zi.nombre)?.querySelector('input');
+    if (chk) { chk.checked = !solo; chk.onchange(); }
+  }
 }
 
 // ---------------------------------------------------------------- planos de corte
@@ -332,7 +378,7 @@ function uiCapas() {
   const cont = $('capas'); cont.innerHTML = '';
   for (const zi of S.meta.zonas) {
     if (!zi.solido) continue;
-    const row = document.createElement('label'); row.className = 'chk';
+    const row = document.createElement('label'); row.className = 'chk'; row.dataset.zona = zi.nombre;
     row.innerHTML = `<input type="checkbox" checked> ${NOMBRES[zi.nombre] || zi.nombre}
       <small title="absortancia solar / emisividad IR">α ${zi.alfa} · ε ${zi.eps}</small>`;
     const chk = row.querySelector('input');
@@ -411,6 +457,8 @@ function valorEn(serie, h) {         // interpolacion lineal en la curva
   return serie[serie.length - 1][1];
 }
 function grafico() {
+  $('sondas').hidden = S.graf !== 'sondas';
+  if (S.graf === 'flujos') return graficoFlujos();
   const svg = $('svg'), W = 420, H = 190, ml = 34, mr = 8, mt = 8, mb = 22;
   const hAct = S.meta.horas[S.frame];
   const sel = [...S.sondasSel].sort((a, b) => a - b);
@@ -450,8 +498,69 @@ function grafico() {
   };
   hit.onmouseleave = () => { $('grafSel').textContent = ''; };
   svg.parentElement.querySelector('.leyenda')?.remove();
+  svg.parentElement.querySelector('.nota')?.remove();
   svg.insertAdjacentHTML('afterend', `<div class="leyenda muted">${leyenda}</div>`);
 }
+
+const COLOR_FLUJO = {
+  'Cubierta': '#ec4647', 'Techo (losa)': '#ec4647', 'Cerramientos': SERIES[0], 'Muros exteriores': SERIES[0],
+  'Lucernarios': SERIES[4], 'Ventanas': SERIES[4], 'Portones': SERIES[5], 'Zócalo': SERIES[6], 'Platea (piso)': '#8c6d4f', 'Piso': '#8c6d4f',
+  'Máquinas': SERIES[2],
+};
+function graficoFlujos() {
+  const svg = $('svg'), W = 420, H = 190, ml = 34, mr = 8, mt = 8, mb = 22;
+  const F = S.meta.flujos;
+  svg.parentElement.querySelector('.leyenda')?.remove();
+  svg.parentElement.querySelector('.nota')?.remove();
+  if (!F) { svg.innerHTML = '<text x="210" y="95" text-anchor="middle" font-size="11" fill="#666">sin datos de flujo para este caso</text>'; return; }
+  const hAct = S.meta.horas[S.frame];
+  // orden fijo: el sol y la cubierta primero; series casi nulas se omiten
+  const nombres = Object.keys(F.series).filter((k) => Math.max(...F.series[k].map(Math.abs)) > 0.5)
+    .sort((a, b) => Math.max(...F.series[b].map(Math.abs)) - Math.max(...F.series[a].map(Math.abs)));
+  const all = nombres.flatMap((k) => F.series[k]);
+  const lo = Math.min(0, Math.floor(Math.min(...all) / 5) * 5), hi = Math.ceil(Math.max(...all) / 5) * 5 || 5;
+  const X = (h) => ml + (W - ml - mr) * h / 24, Y = (v) => mt + (H - mt - mb) * (1 - (v - lo) / (hi - lo));
+  const paso = hi - lo > 60 ? 20 : hi - lo > 25 ? 10 : 5;
+  let g = '';
+  for (let v = Math.ceil(lo / paso) * paso; v <= hi; v += paso)
+    g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? '#bdbdbd' : '#ececec'}"/><text x="${ml - 4}" y="${Y(v) + 3}" font-size="9" text-anchor="end" fill="#666">${v}</text>`;
+  for (let h = 0; h <= 24; h += 3) g += `<text x="${X(h)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#666">${h}h</text>`;
+  for (const h of S.meta.horas) g += `<line x1="${X(h)}" x2="${X(h)}" y1="${mt}" y2="${H - mb}" stroke="#d6d6d6"/>`;
+  g += `<line x1="${X(hAct)}" x2="${X(hAct)}" y1="${mt}" y2="${H - mb}" stroke="#191919" stroke-dasharray="3 3"/>`;
+  const serie = (k) => F.horas.map((h, i) => [h, F.series[k][i]]);
+  let leyenda = '';
+  for (const k of nombres) {
+    const sol = k.startsWith('Sol');
+    const color = sol ? '#f2a600' : (COLOR_FLUJO[k] || '#8c8c8c');
+    const s = serie(k), v = valorEn(s, hAct);
+    let kwh = 0; for (let i = 1; i < s.length; i++) kwh += 0.5 * (s[i][1] + s[i - 1][1]) * (s[i][0] - s[i - 1][0]);
+    g += `<path d="${s.map(([h, q], i) => `${i ? 'L' : 'M'}${X(h).toFixed(1)},${Y(q).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="2" ${sol ? 'stroke-dasharray="5 3"' : ''}/>`;
+    g += `<circle cx="${X(hAct)}" cy="${Y(v)}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+    leyenda += `<span title="energía del día: ${kwh.toFixed(0)} kWh"><i class="sw" style="background:${color}"></i> ${k}: <b>${v.toFixed(1)}</b> kW · ${kwh.toFixed(0)} kWh/día</span>`;
+  }
+  g += `<rect id="hit" x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  $('grafSel').textContent = '';
+  const hit = svg.querySelector('#hit');
+  hit.onmousemove = (e) => {
+    const r = svg.getBoundingClientRect();
+    const h = Math.max(0, Math.min(24, ((e.clientX - r.left) / r.width * W - ml) / (W - ml - mr) * 24));
+    $('grafSel').textContent = `${Math.floor(h)}:${String(Math.round((h % 1) * 2) * 30 % 60).padStart(2, '0')} h: `
+      + nombres.slice(0, 3).map((k) => `${k} ${valorEn(serie(k), h).toFixed(1)} kW`).join(' · ');
+  };
+  hit.onmouseleave = () => { $('grafSel').textContent = ''; };
+  svg.insertAdjacentHTML('afterend', `<div class="leyenda muted">${leyenda}</div><div class="nota">Positivo: calor que cada elemento entrega al interior (convección + radiación de su cara interior). El sol que atraviesa vidrios y lucernarios se muestra aparte.</div>`);
+}
+function elegirGraf(cual) {
+  S.graf = cual;
+  $('tabSondas').classList.toggle('activo', cual === 'sondas');
+  $('tabFlujos').classList.toggle('activo', cual === 'flujos');
+  grafico();
+}
+$('tabSondas').onclick = () => elegirGraf('sondas');
+$('tabFlujos').onclick = () => elegirGraf('flujos');
+$('trmOn').onchange = () => { construirTrm(); pedirRender(); };
+$('trmSolo').onchange = () => { ocultarTechos(); pedirRender(); };
 
 // ---------------------------------------------------------------- tooltip
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
@@ -469,12 +578,19 @@ function leerPunto(e) {
   const r = renderer.domElement.getBoundingClientRect();
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
-  const objs = [...Object.values(S.mallas).filter((m) => m.visible), ...Object.values(S.cortes).map((c) => c.mesh).filter(Boolean)];
+  const objs = [...Object.values(S.mallas).filter((m) => m.visible), ...Object.values(S.cortes).map((c) => c.mesh).filter(Boolean), ...(S.trmMesh ? [S.trmMesh] : [])];
   const hits = ray.intersectObjects(objs, false).filter((h) =>
     !S.clip.length || h.object.userData.corte || S.clip.every((p) => p.distanceToPoint(h.point) >= 0));
   const tt = $('tooltip');
   if (!hits.length) { tt.hidden = true; return; }
   const h = hits[0], q = Math.floor(h.faceIndex / 2), c = h.object.userData.cel[q];
+  if (h.object.userData.trm) {
+    const j = Math.floor(c / S.nx), i = c % S.nx;
+    tt.innerHTML = `<b>${TrmVal(j, i).toFixed(1)} °C</b> · temperatura radiante media<br><span class="muted">a ${S.meta.trm.z.toFixed(2)} m · x ${h.point.x.toFixed(2)} · y ${(-h.point.z).toFixed(2)} m</span>`;
+    tt.hidden = false;
+    tt.style.left = (e.clientX - r.left + 14) + 'px'; tt.style.top = (e.clientY - r.top + 14) + 'px';
+    return;
+  }
   const zi = S.meta.zonas[S.zon[c]];
   const T = Tcel(c);
   const p = h.point;
@@ -530,6 +646,9 @@ async function cargar(id) {
   const D = window.SIMDATA[id];
   const meta = D.meta;
   S.meta = meta; S.zon = b64(D.zonas); S.T = b64(D.T); S.campoKey = null;
+  S.Trm = D.Trm ? b64(D.Trm) : null;
+  if (S.trmMesh) { scene.remove(S.trmMesh); S.trmMesh.geometry.dispose(); S.trmMesh = null; }
+  $('secTrm').hidden = !S.Trm;
   delete window.SIMDATA[id];          // liberar el texto base64
   S.nx = meta.x.length - 1; S.ny = meta.y.length - 1; S.nz = meta.z.length - 1; S.N = S.nx * S.ny * S.nz;
   $('casoInfo').textContent = `${S.nx}×${S.ny}×${S.nz} celdas · ${meta.zonas.length - 1} regiones sólidas · `
@@ -585,6 +704,10 @@ async function init() {
   const q = new URLSearchParams(location.search).get('caso');
   if (q && casos.some((c) => c.id === q)) $('caso').value = q;
   await cargar($('caso').value);
+  const prm = new URLSearchParams(location.search);       // enlaces directos a una vista
+  if (prm.get('trm') === '1' && S.Trm) { $('trmOn').checked = $('trmSolo').checked = true; ocultarTechos(); construirTrm(); }
+  if (prm.get('graf') === 'flujos') elegirGraf('flujos');
+  if (prm.get('hora')) { const f = S.meta.horas.indexOf(+prm.get('hora')); if (f >= 0) { $('hora').value = f; setFrame(f); } }
   (function loop() {
     requestAnimationFrame(loop);
     controls.update();

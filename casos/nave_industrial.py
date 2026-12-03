@@ -113,7 +113,7 @@ def config(variante="chapa_sola"):
         clima=dict(Tmax=33.0, Tmin=21.0, dias=dias),
         sol=dict(dia=21),
         T_suelo=292.0,
-        deltaT=(200 if variante == "panel_PUR_blanco" else 600),   # capas livianas: paso menor (acople explicito)
+        deltaT=600,
         writeInterval=3600, agglom=400,
         sondas={
             "aire": [(20.0, 6.0, 1.5, "nave h=1.5 m"), (20.0, 6.0, 6.0, "nave h=6 m"),
