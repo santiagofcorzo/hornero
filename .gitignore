@@ -4,3 +4,4 @@ Corridas */
 Corridas/
 __pycache__/
 *.pyc
+simtermica/openfoam/radiation/

@@ -1,0 +1,16 @@
+--- a/submodels/solarCalculator/solarCalculator.C
++++ b/submodels/solarCalculator/solarCalculator.C
+@@ -103,7 +103,12 @@
+ 
+     const scalar delta = 23.45*sin(degToRad((360*(284 + D))/365));
+ 
+-    const scalar H = degToRad(15*(AST - 12));
++    // [Hornero] La hora solar se reduce a [0, 24) h. En la version original
++    // AST crece sin limite con runTime, de modo que a partir del segundo dia
++    // H > 0 siempre y el sol nunca vuelve al lado Este por la manana.
++    scalar ASTd = std::fmod(AST, scalar(24));
++    if (ASTd < 0) ASTd += 24;
++    const scalar H = degToRad(15*(ASTd - 12));
+ 
+     const scalar L = degToRad(dict_.get<scalar>("latitude"));
+ 
