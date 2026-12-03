@@ -12,6 +12,10 @@ window.SIMCASOS = [
   "titulo": "Vivienda litoral \u2013 variante oscuro"
  },
  {
+  "id": "NaveIndustrial_chapa_aislada",
+  "titulo": "Nave industrial \u2013 variante chapa_aislada"
+ },
+ {
   "id": "NaveIndustrial_chapa_sola",
   "titulo": "Nave industrial \u2013 variante chapa_sola"
  }
