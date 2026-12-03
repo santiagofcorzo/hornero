@@ -27,6 +27,8 @@ import vivienda_litoral  # noqa: E402
 
 RAIZ = os.path.join(os.path.dirname(__file__), "..")
 T0, DT = 10.0, 0.25          # cuantizacion: T[C] = T0 + DT * byte  (10..73.75 C)
+# horarios que se muestran en 3D (las sondas guardan la curva completa)
+HORAS_WEB = [9, 13, 16, 19]          # manana, mediodia, tarde, tardecita
 MARGEN = dict(vivienda=(5.0, 5.0, -1.0, 2.0), nave=(6.0, 6.0, -1.0, 2.5))
 
 
@@ -52,6 +54,19 @@ def leer_lista(path, dtype):
     return np.array(raw[s:].split(b")")[0].split(), dtype=dtype)
 
 
+def leer_sondas(caso, region, t_ini, paso=1800.0):
+    """Curva del ultimo dia de las sondas de una region (cada `paso` s)."""
+    import glob
+    fs = sorted(glob.glob(os.path.join(caso, "postProcessing", f"sondas_{region}", "*", "*", "T")))
+    if not fs:
+        return None
+    d = np.vstack([np.atleast_2d(np.loadtxt(f, comments="#")) for f in fs])
+    d = d[(d[:, 0] >= t_ini - 1) & (d[:, 0] <= t_ini + 86400 + 1)]
+    t = np.arange(t_ini, t_ini + 86400 + 1, paso)
+    T = np.stack([np.interp(t, d[:, 0], d[:, j]) for j in range(1, d.shape[1])], 1) - 273.15
+    return (t - t_ini) / 3600.0, T
+
+
 def main():
     tipo, var = sys.argv[1], sys.argv[2]
     if tipo == "vivienda":
@@ -74,9 +89,8 @@ def main():
     # tiempos del ultimo dia
     dias = cfg["clima"]["dias"]
     t_ini = (dias - 1) * 86400
-    tiempos = sorted(float(d) for d in os.listdir(caso)
-                     if re.fullmatch(r"\d+(\.\d+)?", d) and float(d) >= t_ini)
-    tiempos = [t for t in tiempos if (t - t_ini) % 3600 == 0][:25]
+    disponibles = {float(d) for d in os.listdir(caso) if re.fullmatch(r"\d+(\.\d+)?", d)}
+    tiempos = [t_ini + h * 3600.0 for h in HORAS_WEB if t_ini + h * 3600.0 in disponibles]
     print(f"{len(tiempos)} tiempos desde {tiempos[0]} hasta {tiempos[-1]}")
 
     regiones = [d for d in os.listdir(os.path.join(caso, "constant"))
@@ -124,8 +138,12 @@ def main():
             transparente=r.get("transparente", False)))
     sondas = []
     for region, pts in cfg.get("sondas", {}).items():
+        serie = leer_sondas(caso, region, t_ini)
         for p in pts:
-            sondas.append(dict(region=region, x=p[0], y=p[1], z=p[2], nombre=p[3]))
+            j = len([s for s in sondas if s["region"] == region])
+            sondas.append(dict(region=region, x=p[0], y=p[1], z=p[2], nombre=p[3],
+                               serie=[] if serie is None else
+                               [[round(h, 3), round(T, 2)] for h, T in zip(serie[0], serie[1][:, j])]))
     meta = dict(
         nombre=nombre, titulo=titulo, descripcion=descripcion, tipo=tipo, variante=var,
         x=m.x[ix[0]:ix[-1] + 2].round(4).tolist(),

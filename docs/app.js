@@ -388,7 +388,7 @@ function celdaDe(px, py, pz) {
 }
 function uiSondas() {
   const cont = $('sondas'); cont.innerHTML = '';
-  S.sondas = S.meta.sondas.map((s) => ({ ...s, c: celdaDe(s.x, s.y, s.z) })).filter((s) => s.c >= 0);
+  S.sondas = S.meta.sondas.filter((s) => s.serie && s.serie.length);
   const ext = S.sondas.findIndex((s) => s.nombre === 'exterior');
   S.sondasSel = new Set([ext, ...S.sondas.map((_, i) => i).filter((i) => i !== ext).slice(0, 3)].filter((i) => i >= 0));
   S.sondas.forEach((s, i) => {
@@ -403,12 +403,19 @@ function uiSondas() {
   });
   grafico();
 }
+function valorEn(serie, h) {         // interpolacion lineal en la curva
+  for (let i = 1; i < serie.length; i++) if (serie[i][0] >= h) {
+    const [h0, t0] = serie[i - 1], [h1, t1] = serie[i];
+    return t0 + (t1 - t0) * (h - h0) / (h1 - h0 || 1);
+  }
+  return serie[serie.length - 1][1];
+}
 function grafico() {
   const svg = $('svg'), W = 420, H = 190, ml = 34, mr = 8, mt = 8, mb = 22;
-  const horas = S.meta.horas, nf = horas.length;
+  const hAct = S.meta.horas[S.frame];
   const sel = [...S.sondasSel].sort((a, b) => a - b);
-  const series = sel.map((i) => ({ s: S.sondas[i], v: horas.map((_, f) => Tcel(S.sondas[i].c, f)) }));
-  const all = series.flatMap((s) => s.v);
+  const series = sel.map((i) => ({ i, s: S.sondas[i] }));
+  const all = series.flatMap((se) => se.s.serie.map((p) => p[1]));
   let lo = Math.floor(Math.min(...all) - 1), hi = Math.ceil(Math.max(...all) + 1);
   if (!isFinite(lo)) { lo = 20; hi = 40; }
   const X = (h) => ml + (W - ml - mr) * h / 24, Y = (t) => mt + (H - mt - mb) * (1 - (t - lo) / (hi - lo));
@@ -417,26 +424,31 @@ function grafico() {
   for (let t = Math.ceil(lo / paso) * paso; t <= hi; t += paso)
     g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(t)}" y2="${Y(t)}" stroke="#ececec"/><text x="${ml - 4}" y="${Y(t) + 3}" font-size="9" text-anchor="end" fill="#666">${t}</text>`;
   for (let h = 0; h <= 24; h += 3) g += `<text x="${X(h)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#666">${h}h</text>`;
-  g += `<line x1="${X(horas[S.frame])}" x2="${X(horas[S.frame])}" y1="${mt}" y2="${H - mb}" stroke="#191919" stroke-width="1" stroke-dasharray="3 3"/>`;
+  // horarios disponibles en 3D
+  for (const h of S.meta.horas) g += `<line x1="${X(h)}" x2="${X(h)}" y1="${mt}" y2="${H - mb}" stroke="#d6d6d6" stroke-width="1"/>`;
+  g += `<line x1="${X(hAct)}" x2="${X(hAct)}" y1="${mt}" y2="${H - mb}" stroke="#191919" stroke-width="1" stroke-dasharray="3 3"/>`;
   let leyenda = '';
-  series.forEach((se, n) => {
-    const ext = se.s.nombre === 'exterior';
-    const color = ext ? '#8c8c8c' : SERIES[sel[n] % 8];
-    const d = se.v.map((t, f) => `${f ? 'L' : 'M'}${X(horas[f]).toFixed(1)},${Y(t).toFixed(1)}`).join('');
+  for (const { i, s: so } of series) {
+    const ext = so.nombre === 'exterior';
+    const color = ext ? '#8c8c8c' : SERIES[i % 8];
+    const d = so.serie.map(([h, t], k) => `${k ? 'L' : 'M'}${X(h).toFixed(1)},${Y(t).toFixed(1)}`).join('');
+    const v = valorEn(so.serie, hAct);
     g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" ${ext ? 'stroke-dasharray="5 3"' : ''}/>`;
-    g += `<circle cx="${X(horas[S.frame])}" cy="${Y(se.v[S.frame])}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
-    leyenda += `<span><i class="sw" style="background:${color}"></i> ${se.s.nombre}: <b>${se.v[S.frame].toFixed(1)}</b></span> `;
-  });
+    g += `<circle cx="${X(hAct)}" cy="${Y(v)}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+    leyenda += `<span><i class="sw" style="background:${color}"></i> ${so.nombre}: <b>${v.toFixed(1)}</b></span> `;
+  }
   g += `<rect id="hit" x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent"/>`;
   svg.innerHTML = g;
   $('grafSel').innerHTML = '';
-  svg.querySelector('#hit').onmousemove = (e) => {
-    const r = svg.getBoundingClientRect(), h = ((e.clientX - r.left) / r.width * W - ml) / (W - ml - mr) * 24;
-    const f = Math.max(0, Math.min(nf - 1, Math.round(h)));
-    $('grafSel').textContent = `${horas[f]} h: ` + series.map((s) => `${s.s.nombre} ${s.v[f].toFixed(1)}°`).join(' · ');
+  const hit = svg.querySelector('#hit');
+  hit.onmousemove = (e) => {
+    const r = svg.getBoundingClientRect();
+    const h = Math.max(0, Math.min(24, ((e.clientX - r.left) / r.width * W - ml) / (W - ml - mr) * 24));
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60 / 30) * 30;
+    $('grafSel').textContent = `${hh}:${String(mm % 60).padStart(2, '0')} h: `
+      + series.map(({ s: so }) => `${so.nombre} ${valorEn(so.serie, h).toFixed(1)}°`).join(' · ');
   };
-  svg.querySelector('#hit').onclick = () => {};
-  svg.querySelector('#hit').onmouseleave = () => { $('grafSel').textContent = ''; };
+  hit.onmouseleave = () => { $('grafSel').textContent = ''; };
   svg.parentElement.querySelector('.leyenda')?.remove();
   svg.insertAdjacentHTML('afterend', `<div class="leyenda muted">${leyenda}</div>`);
 }
@@ -478,7 +490,8 @@ function leerPunto(e) {
 function setFrame(f) {
   S.frame = f;
   const h = S.meta.horas[f];
-  $('horaTxt').textContent = `${String(h).padStart(2, '0')}:00 h (GMT-3)`;
+  const nombres = { 9: 'mañana', 13: 'mediodía', 16: 'tarde', 19: 'tardecita' };
+  $('horaTxt').textContent = `${String(h).padStart(2, '0')}:00 h${nombres[h] ? ' · ' + nombres[h] : ''}`;
   colorear(); actualizarSol(h); grafico(); pedirRender();
 }
 $('hora').oninput = (e) => setFrame(+e.target.value);
@@ -486,7 +499,7 @@ let timer = null;
 $('play').onclick = () => {
   if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶'; return; }
   $('play').textContent = '❚❚';
-  timer = setInterval(() => { const f = (S.frame + 1) % S.meta.horas.length; $('hora').value = f; setFrame(f); }, 600);
+  timer = setInterval(() => { const f = (S.frame + 1) % S.meta.horas.length; $('hora').value = f; setFrame(f); }, 1200);
 };
 $('suave').onchange = () => { colorear(); pedirRender(); };
 $('aireCortes').onchange = () => { for (const e of 'xyz') construirCorte(e); pedirRender(); };
@@ -520,7 +533,7 @@ async function cargar(id) {
   delete window.SIMDATA[id];          // liberar el texto base64
   S.nx = meta.x.length - 1; S.ny = meta.y.length - 1; S.nz = meta.z.length - 1; S.N = S.nx * S.ny * S.nz;
   $('casoInfo').textContent = `${S.nx}×${S.ny}×${S.nz} celdas · ${meta.zonas.length - 1} regiones sólidas · `
-    + `clima ${meta.clima.Tmax}/${meta.clima.Tmin} °C · tercer día simulado`;
+    + `clima ${meta.clima.Tmax}/${meta.clima.Tmin} °C · último día simulado (régimen periódico)`;
   $('casoDesc').textContent = meta.descripcion || '';
   // rango de color: percentiles de los solidos
   let lo = 99, hi = -99;
