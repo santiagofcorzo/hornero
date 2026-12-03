@@ -10,5 +10,9 @@ window.SIMCASOS = [
  {
   "id": "VivendaLitoral_Inercia_oscuro",
   "titulo": "Vivienda litoral \u2013 variante oscuro"
+ },
+ {
+  "id": "NaveIndustrial_chapa_sola",
+  "titulo": "Nave industrial \u2013 variante chapa_sola"
  }
 ];
